@@ -1,0 +1,17 @@
+[Unit]
+Description=NPU embedding server (OpenAI-compatible)
+After=graphical-session.target
+
+[Service]
+Type=simple
+WorkingDirectory=__PROJECT_DIR__
+ExecStart=__PROJECT_DIR__/run.sh
+Restart=on-failure
+RestartSec=3
+TimeoutStartSec=180
+
+# Optional overrides via `systemctl --user edit npu-embed.service`:
+# Environment=DEVICE=GPU PORT=8765 IDLE_UNLOAD_SEC=600
+
+[Install]
+WantedBy=default.target

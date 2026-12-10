@@ -1,0 +1,8 @@
+.venv/
+models/
+.ov_cache/
+server.log
+convert.log
+__pycache__/
+*.pyc
+dev/ort_vectors.json

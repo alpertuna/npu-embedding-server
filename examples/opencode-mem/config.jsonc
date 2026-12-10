@@ -1,0 +1,15 @@
+// opencode-mem.jsonc excerpt for this server.
+//
+// The server embeds input verbatim. Nomic task prefixes are added by
+// opencode-mem, so keep embeddingUseTaskPrefixes enabled for nomic.
+// If you change model, pooling or prefixes, the embedding fingerprint changes:
+// re-embed the stored memories (Web UI migration banner or the API).
+{
+  "embeddingModel": "Xenova/nomic-embed-text-v1",
+  // For a remote/OpenAI-compatible endpoint this value is only part of the
+  // embedding fingerprint; it does not select a dtype on the server.
+  "embeddingDtype": "fp16",
+  "embeddingUseTaskPrefixes": true,
+  "embeddingApiUrl": "http://127.0.0.1:8765/v1",
+  "embeddingApiKey": "local-npu"
+}
