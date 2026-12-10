@@ -27,13 +27,15 @@ can be used by pointing `convert.py` at them and setting `POOLING`/`MODEL_ID`.
 Arch Linux:
 
 ```bash
-sudo pacman -S openvino python-openvino openvino-intel-npu-plugin \
-               intel-npu-driver intel-npu-compiler python-numpy
+# pulls in openvino, python-numpy, intel-npu-driver and intel-npu-compiler
+sudo pacman -S python-openvino openvino-intel-npu-plugin
 sudo reboot   # required once after installing the NPU driver/firmware
 
 python3 -c "import openvino as ov; print(ov.Core().available_devices)"
 # expected: ['CPU', 'GPU', 'NPU'] (GPU/NPU may be absent on other hardware)
 ```
+
+Install `openvino-intel-gpu-plugin` too if you want to run with `DEVICE=GPU`.
 
 Other distributions: install the OpenVINO runtime + Python bindings and the NPU
 driver/firmware for your kernel (see OpenVINO docs).

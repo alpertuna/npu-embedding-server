@@ -1,5 +1,6 @@
 # OpenVINO and numpy come from the OS, not pip:
-#   Arch: sudo pacman -S openvino python-openvino python-numpy
+#   Arch: sudo pacman -S python-openvino openvino-intel-npu-plugin
+#   (pulls in openvino, python-numpy, intel-npu-driver, intel-npu-compiler)
 # Tokenizer + model download are installed into .venv by setup.sh.
 tokenizers>=0.20
 huggingface_hub>=0.24

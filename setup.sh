@@ -7,8 +7,8 @@ if ! python3 -c "import openvino" >/dev/null 2>&1; then
 OpenVINO Python bindings are missing.
 
 Arch:
-  sudo pacman -S openvino python-openvino openvino-intel-npu-plugin \
-                 intel-npu-driver intel-npu-compiler python-numpy
+  # pulls in openvino, python-numpy, intel-npu-driver and intel-npu-compiler
+  sudo pacman -S python-openvino openvino-intel-npu-plugin
   sudo reboot   # first-time NPU driver/firmware install
 
 Then verify:
