@@ -28,11 +28,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send(self, code: int, payload: dict):
         body = json.dumps(payload).encode()
-        self.send_response(code)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            # The client hung up before reading the response (timeout, cancelled
+            # request, aborted process). Nothing left to deliver, so drop it.
+            self.close_connection = True
 
     def do_GET(self):
         if self.path in ("/health", "/v1/health", "/admin/status"):
@@ -54,17 +59,24 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"released": self.encoder.unload_all(), **self.encoder.stats()})
         if self.path not in ("/v1/embeddings", "/embeddings"):
             return self._send(404, {"error": "not found"})
+
         try:
             length = int(self.headers.get("Content-Length", "0"))
             body = json.loads(self.rfile.read(length) or b"{}")
-            inp = body.get("input")
-            if isinstance(inp, str):
-                texts = [inp]
-            elif isinstance(inp, list) and all(isinstance(x, str) for x in inp):
-                texts = inp
-            else:
-                return self._send(400, {"error": "input must be a string or list of strings"})
+        except ValueError:
+            return self._send(400, {"error": "invalid JSON body"})
+        if not isinstance(body, dict):
+            return self._send(400, {"error": "body must be a JSON object"})
 
+        inp = body.get("input")
+        if isinstance(inp, str):
+            texts = [inp]
+        elif isinstance(inp, list) and all(isinstance(x, str) for x in inp):
+            texts = inp
+        else:
+            return self._send(400, {"error": "input must be a string or list of strings"})
+
+        try:
             data = []
             for i, text in enumerate(texts):
                 vec = self.encoder.embed_raw(text)
@@ -75,18 +87,19 @@ class Handler(BaseHTTPRequestHandler):
                         "embedding": [float(x) for x in vec],
                     }
                 )
-            model = body.get("model") or self.model_id
-            return self._send(
-                200,
-                {
-                    "object": "list",
-                    "data": data,
-                    "model": model,
-                    "usage": {"prompt_tokens": 0, "total_tokens": 0},
-                },
-            )
         except Exception as e:  # noqa: BLE001
             return self._send(500, {"error": f"{type(e).__name__}: {e}"})
+
+        model = body.get("model") or self.model_id
+        return self._send(
+            200,
+            {
+                "object": "list",
+                "data": data,
+                "model": model,
+                "usage": {"prompt_tokens": 0, "total_tokens": 0},
+            },
+        )
 
 
 def main():
