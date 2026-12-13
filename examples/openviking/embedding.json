@@ -1,0 +1,15 @@
+{
+  "embedding": {
+    "dense": {
+      "provider": "openai",
+      "model": "nomic-embed-text-v1",
+      "api_key": "local-npu",
+      "api_base": "http://127.0.0.1:8765/v1",
+      "dimension": 768,
+      "input": "text",
+      "batch_size": 16,
+      "query_param": "search_query",
+      "document_param": "search_document"
+    }
+  }
+}

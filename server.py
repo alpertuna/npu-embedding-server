@@ -1,22 +1,36 @@
 #!/usr/bin/env python3
 """Minimal OpenAI-compatible embeddings server backed by OpenVINO (NPU/GPU/CPU).
 
-Endpoint: POST /v1/embeddings  { "input": str | [str], "model": "..." }
+Endpoint: POST /v1/embeddings
+  { "input": str | [str], "model": "...", "input_type": "..." }
 Response:  { "object": "list", "data": [{ "object": "embedding", "index": i, "embedding": [...] }], ... }
 
 Models compile lazily and are released after --idle-unload-sec of inactivity, so
 an idle server uses ~80 MB instead of ~1.2 GB. The OpenVINO cache makes reloads
 ~0.3 s per bucket.
 
-Note: input text is embedded verbatim. opencode-mem already applies Nomic task
-prefixes (search_document:/search_query:) before calling this server, so we must
-NOT add them here.
+Input text is embedded verbatim unless the optional "input_type" body field is
+supplied, in which case the matching Nomic task prefix is prepended:
+search_query:, search_document:, clustering: or classification:. Clients that
+already prefix the text themselves (opencode-mem) can keep omitting it.
 """
 import argparse
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from embedder import Encoder, MODEL_ID
+
+# Nomic task prefixes. "query"/"document"/"passage" are the aliases other
+# OpenAI-compatible embedding clients use for the same two task types.
+TASK_PREFIXES = {
+    "search_query": "search_query: ",
+    "query": "search_query: ",
+    "search_document": "search_document: ",
+    "document": "search_document: ",
+    "passage": "search_document: ",
+    "clustering": "clustering: ",
+    "classification": "classification: ",
+}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -75,6 +89,16 @@ class Handler(BaseHTTPRequestHandler):
             texts = inp
         else:
             return self._send(400, {"error": "input must be a string or list of strings"})
+
+        input_type = body.get("input_type")
+        if input_type is not None and not isinstance(input_type, str):
+            return self._send(400, {"error": "input_type must be a string"})
+        task = (input_type or "").strip().lower()
+        prefix = TASK_PREFIXES.get(task)
+        if task and prefix is None:
+            print(f"ignoring unknown input_type={task!r}", flush=True)
+        if prefix:
+            texts = [t if t.startswith(prefix) else prefix + t for t in texts]
 
         try:
             data = []

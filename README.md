@@ -12,6 +12,7 @@ can be used by pointing `convert.py` at them and setting `POOLING`/`MODEL_ID`.
 ## Features
 
 - OpenAI-compatible `POST /v1/embeddings` (string or batch input)
+- Optional `input_type` adds the matching Nomic task prefix server-side
 - Bucketed static shapes: 128 / 256 / 512 / 1024 tokens
 - Lazy compile + idle unload: ~80 MB RSS idle, ~370 MB with one bucket loaded
 - Works on NPU, GPU or CPU (`--device` / `DEVICE`)
@@ -80,7 +81,7 @@ part of the repository.
 | `setup.sh`                    | venv + Python deps + OpenVINO check                                 |
 | `install-service.sh`          | render + install the systemd user unit                              |
 | `deploy/npu-embed.service.in` | systemd unit template                                               |
-| `examples/opencode-mem/`      | sample config and integration notes                                  |
+| `examples/opencode-mem/`      | sample config and integration notes                                 |
 | `dev/`                        | latency/quality development tools                                   |
 | `models/`                     | generated IRs + tokenizer (gitignored)                              |
 | `.ov_cache/`                  | OpenVINO compile cache (gitignored)                                 |
@@ -135,13 +136,24 @@ DEVICE=GPU PORT=9000 IDLE_UNLOAD_SEC=60 ./run.sh
 
 ## API
 
-- `POST /v1/embeddings` — `{ "input": "text" | ["a","b"], "model": "..." }`
+- `POST /v1/embeddings` — `{ "input": "text" | ["a","b"], "model": "...", "input_type": "..." }`
 - `GET /health` — status, device, pooling, loaded buckets, RSS
 - `GET /v1/models` — model id
 - `POST /admin/unload` — release compiled models immediately
 
-The input is embedded **verbatim**; apply any model-specific task prefixes in
-your client (opencode-mem does this automatically).
+By default the input is embedded **verbatim**. Pass the optional `input_type`
+field to have the server prepend the matching Nomic task prefix:
+
+| `input_type`                             | prefix              |
+| ---------------------------------------- | ------------------- |
+| `search_query`, `query`                  | `search_query: `    |
+| `search_document`, `document`, `passage` | `search_document: ` |
+| `clustering`                             | `clustering: `      |
+| `classification`                         | `classification: `  |
+
+Unknown values are ignored (text is embedded verbatim) and logged. Text that
+already starts with the prefix is not prefixed twice, so clients such as
+opencode-mem that prefix on their side can keep omitting `input_type`.
 
 ## systemd user service
 
@@ -191,6 +203,26 @@ See `examples/opencode-mem/config.jsonc`. The relevant settings:
 Changing model, pooling or prefixes changes the embedding fingerprint; re-embed
 stored memories (opencode-mem migration/UI). Keep the same `MODEL_ID` and
 dimensions to avoid unnecessary migrations.
+
+## OpenViking integration
+
+See `examples/openviking/embedding.json`. Merge this block into `ov.conf`:
+
+```jsonc
+"embedding": {
+  "dense": {
+    "provider": "openai",
+    "model": "nomic-embed-text-v1",
+    "api_key": "local-npu",          // required by OpenViking, ignored here
+    "api_base": "http://127.0.0.1:8765/v1",
+    "dimension": 768,
+    "input": "text",
+    "batch_size": 16,
+    "query_param": "search_query",   // sent as input_type -> server prefixes
+    "document_param": "search_document"
+  }
+}
+```
 
 ## Shapes and limits
 
